@@ -1,7 +1,7 @@
 import psycopg2
 from db import get_connection
 from account_data import fetching_all_transactions
-from llm import batch_categorise_llm, extract_merchants_from_descriptions
+from llm import extract_merchants_from_descriptions
 from account_data import get_all_accounts_balance
 from datetime import datetime
 
@@ -96,81 +96,6 @@ def save_all_transactions_to_db(all_transactions, provider):
     return True
 
 
-#
-# def update_all_categories():
-#     """Update categories for all transactions in batches."""
-#     conn = sqlite3.connect('spending.db')
-#     cursor = conn.cursor()
-#
-#     # Get all transactions without categories
-#     cursor.execute("SELECT transaction_id, description FROM transactions WHERE category IS NULL")
-#     transactions = cursor.fetchall()
-#
-#     print(f"Categorizing {len(transactions)} transactions...")
-#
-#     for trans_id, description in transactions:
-#         category = categorize_with_llm(description)
-#
-#         # Update the transaction
-#         cursor.execute(
-#             "UPDATE transactions SET category = ? WHERE transaction_id = ?",
-#             (category, trans_id)
-#         )
-#
-#     conn.commit()
-#     conn.close()
-#     print("Done!")
-
-def update_all_categories_batch():
-    """Update categories for all transactions using batch processing."""
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    cursor.execute("SELECT transaction_id, description FROM finance.transactions WHERE category IS NULL")
-    transactions = cursor.fetchall()
-
-    print(f"Categorizing {len(transactions)} transactions...")
-
-    batch_size = 50
-    total_updated = 0
-
-    for i in range(0, len(transactions), batch_size):
-        batch = transactions[i:i + batch_size]
-        descriptions = [desc for _, desc in batch]
-
-        # Get categories for batch
-        category_map = batch_categorise_llm(descriptions)
-
-        # Update database
-        for trans_id, description in batch:
-            category = category_map.get(description, 'Uncategorized')
-            cursor.execute(
-                "UPDATE finance.transactions SET category = %s WHERE transaction_id = %s",
-                (category, trans_id)
-            )
-            total_updated += 1
-
-        conn.commit()
-        print(f"Processed {total_updated}/{len(transactions)} transactions...")
-
-    conn.close()
-    print("Done!")
-
-def get_random_transactions(number):
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    # cursor.execute("SELECT description, category FROM transactions LIMIT 100")
-    cursor.execute("""
-        SELECT description, category FROM finance.transactions 
-        ORDER BY RANDOM() 
-        LIMIT %s
-    """,(number,))
-
-    for row in cursor.fetchall():
-        print(tuple(row))
-
-    conn.close()
 
 def save_daily_balance_snapshot(balances):
     """
@@ -387,11 +312,6 @@ def categorise_step_two():
         conn.close()
 
 
-# def categorise_transactions():
-#     categorise_transfers()
-#     categorise_bcard_payments()
-#     categorise_step_one()
-#     categorise_step_two()
 
 def categorise_transactions():
     # Debug: save uncategorised transaction IDs before categorisation
@@ -418,3 +338,35 @@ def categorise_transactions():
     for row in cursor.fetchall():
         print(row)
     conn.close()
+
+
+def categorise_merchants_table():
+    """Categorise merchants with NULL category using LLM."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT DISTINCT description FROM finance.merchants WHERE category IS NULL")
+        rows = cursor.fetchall()
+        print(f"Categorising {len(rows)} merchants with LLM...")
+
+        for row in rows:
+            try:
+                categorised = extract_merchants_from_descriptions(row[0])
+                cursor.execute("""
+                    UPDATE finance.merchants
+                    SET merchant_name = %s, category = %s, needs_review = TRUE
+                    WHERE description = %s
+                    AND category IS NULL
+                """, (categorised['merchant_name'], categorised['category'], row[0]))
+                conn.commit()
+            except Exception as e:
+                print(f"Failed: {row[0]}: {e}")
+                conn.rollback()
+                continue
+        print("Done")
+    except psycopg2.Error as e:
+        print(f"Database error: {e}")
+    finally:
+        conn.close()
+
+

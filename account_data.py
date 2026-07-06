@@ -185,87 +185,9 @@ def get_all_accounts_balance(access_token, account_ids, is_card=False):
     return balances
 
 
-def get_current_balances(access_token, account_ids, is_card=False):
-    """
-    Fetch available balance for a list of account IDs.
-
-    Args:
-        access_token (str): Valid TrueLayer access token
-        account_ids (list): List of account IDs to fetch balances for
-
-    Returns:
-        dict: Dictionary mapping account IDs to available balance amounts.
-              Format: {account_id: 222.0, ...}
-              Returns None if no account IDs provided.
-              Returns empty dict if all balance fetches failed.
-    """
-    # account_ids = get_account_ids()
-    if not account_ids:
-        print("No accounts found")
-        return None
-
-    current_balances = {}
-    for acc_id in account_ids:
-        try:
-            response = get_balance(access_token, acc_id, is_card)
-            if response["results"]:
-                current_balances[acc_id] = response["results"][0]["available"]
-            else:
-                print(f"No balance info found for id: {acc_id}")
-        except (TypeError, KeyError) as e:
-            print(f"Error fetching current balance info for account {acc_id}: {e}")
-            continue
-
-    return current_balances
-
-def get_balance_w_labels():
-    """
-    Fetches current balances for all accounts in finance.accounts.
-    Queries DB for account info, then calls TrueLayer API for each account.
-    Returns a dict of {account_label: balance} or None if DB connection fails.
-    Credit card balances are returned as negative values.
-    """
-    balances = {}
-    try:
-        conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("""
-                        SELECT account_label, provider_name, account_type, account_id
-                        FROM finance.accounts
-                        """)
-
-        for row in cursor.fetchall():
-            label, provider, acc_type, acc_id = row
-            try:
-                token = get_access_token(provider)
-                if not token:
-                    print(f"No token for {provider}, skipping {label}")
-                    continue
-
-                balance_response = get_balance(
-                    access_token=token,
-                    account_id=acc_id,
-                    is_card=acc_type == "CREDIT"
-                )
-                balance = balance_response["results"][0]["available"]
-                balances[label] = balance if acc_type != "CREDIT" else -balance
-
-            except (KeyError, IndexError) as e:
-                print(f"Unexpected response for {label}: {e}")
-            except Exception as e:
-                print(f"Error fetching balance for {label}: {e}")
-
-    except Exception as e:
-        print(f"DB error: {e}")
-        return None
-
-    return balances
-
-
-
-AUTH_CODE = ""   # Changes everytime — get from TrueLayer console
-PROVIDER = ""    # e.g. "BARCLAYCARD", "BARCLAYS", "REVOLUT"
-IS_CARD = False  # Set to True for credit cards accounts (Barclaycard, Amex)
+AUTH_CODE = "7DE61E8BBB6923351341E1DDF070B0C976CAE5419318A4E9F7E253121C3EE865"   # Changes everytime — get from TrueLayer console
+PROVIDER = "BARCLAYCARD"    # e.g. "BARCLAYCARD", "BARCLAYS", "REVOLUT"
+IS_CARD = True # Set to True for credit cards accounts (Barclaycard, Amex)
 
 if __name__ == "__main__":
     get_initial_token(AUTH_CODE, PROVIDER)

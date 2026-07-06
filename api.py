@@ -52,4 +52,3 @@ def get_direct_debits(access_token, account_id, is_card=False):
     endpoint = "cards" if is_card else "accounts"
     return call_api(f"{API_BASE_URL}/data/v1/{endpoint}/{account_id}/transactions/direct_debits", access_token)
 
-

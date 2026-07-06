@@ -185,9 +185,9 @@ def get_all_accounts_balance(access_token, account_ids, is_card=False):
     return balances
 
 
-AUTH_CODE = "7DE61E8BBB6923351341E1DDF070B0C976CAE5419318A4E9F7E253121C3EE865"   # Changes everytime — get from TrueLayer console
-PROVIDER = "BARCLAYCARD"    # e.g. "BARCLAYCARD", "BARCLAYS", "REVOLUT"
-IS_CARD = True # Set to True for credit cards accounts (Barclaycard, Amex)
+AUTH_CODE = ""   # Changes everytime — get from TrueLayer console
+PROVIDER = ""    # e.g. "BARCLAYCARD", "BARCLAYS", "REVOLUT"
+IS_CARD = False # Set to True for credit cards accounts (Barclaycard, Amex)
 
 if __name__ == "__main__":
     get_initial_token(AUTH_CODE, PROVIDER)
